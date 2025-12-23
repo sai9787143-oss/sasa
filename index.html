@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VConnect Office - 360° Virtual Tour</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* =========================
+           GLOBAL & SELECTION FIXES
+           ========================= */
+        * { 
+            margin: 0; padding: 0; box-sizing: border-box; 
+            -webkit-user-select: none; user-select: none; /* Prevents blue selection */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --background: #0f172a;
+            --foreground: #f8fafc;
+            --primary: #475569; 
+            --accent-grey: #1e293b;
+            --light-grey: #94a3b8;
+            --success: #166534;
+        }
+
+        html, body { height: 100%; width: 100%; overflow: hidden; font-family: 'Montserrat', sans-serif; background: var(--background); color: var(--foreground); }
+        .tour-container { position: relative; width: 100%; height: 100%; overflow: hidden; }
+
+        /* Branding */
+        .logo { position: absolute; top: 15px; left: 15px; z-index: 1000; pointer-events: none; }
+        .logo-box {
+            background: linear-gradient(135deg, var(--success), #14532d);
+            padding: 10px 15px; border-radius: 8px; color: white; font-weight: 700; border: 2px solid #22c55e;
+        }
+        .logo-box small { display: block; font-size: 0.6rem; color: #fbbf24; }
+
+        /* Top Dropdown */
+        .dropdown-container { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 1001; }
+        .drop-btn {
+            background: var(--primary); color: white; padding: 12px 24px; border: 1px solid rgba(255,255,255,0.2); 
+            border-radius: 6px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3); 
+            font-size: 13px; letter-spacing: 0.5px; transition: 0.3s;
+        }
+        .drop-btn:hover { background: var(--accent-grey); }
+
+        .dropdown-content {
+            display: none; position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+            background: white; min-width: 200px; border-radius: 8px; overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .dropdown-content.show { display: block; }
+        .dropdown-content button {
+            width: 100%; padding: 14px; border: none; background: none; text-align: left;
+            font-family: 'Montserrat'; cursor: pointer; border-bottom: 1px solid #f1f5f9; color: #1e293b; font-weight: 500;
+        }
+
+        /* Control Panel */
+        .controls-left-wrapper {
+            position: absolute; top: 100px; left: 15px; z-index: 1000;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .controls-left-wrapper.hidden { transform: translateX(-150%); }
+        .control-box {
+            background: rgba(255, 255, 255, 0.05); padding: 15px; border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(8px);
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .control-btn {
+            width: 55px; height: 55px; border-radius: 12px; background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2); color: white; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 24px; transition: 0.2s;
+        }
+
+        .dpad {
+            width: 140px; height: 140px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+            padding: 10px; border-radius: 15px; background: rgba(0,0,0,0.2);
+        }
+        .dpad-btn {
+            background: rgba(0,0,0,0.3); color: white; border-radius: 8px; cursor: pointer; 
+            display: flex; align-items: center; justify-content: center; font-size: 18px;
+        }
+
+        /* Bottom Carousel */
+        .carousel-bottom-wrapper {
+            position: absolute; bottom: 0; left: 50%; 
+            transform: translateX(-50%) translateY(0);
+            z-index: 1000; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            padding-bottom: 20px; width: 100%; max-width: 1200px;
+        }
+        .carousel-bottom-wrapper.hidden { transform: translateX(-50%) translateY(100%); }
+
+        .toggle-tab {
+            position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+            background: var(--primary); color: white; width: 85px; height: 40px;
+            border-radius: 15px 15px 0 0; border: 1px solid rgba(255,255,255,0.2); 
+            cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 26px;
+        }
+
+        .carousel-container {
+            background: rgba(255, 255, 255, 0.05); padding: 20px; border-radius: 25px; 
+            backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2);
+            overflow: hidden;
+        }
+
+        /* ThumbRail Swipeable Area */
+        #thumbRail { 
+            display: flex; 
+            flex-direction: row; 
+            gap: 20px; 
+            overflow-x: auto; 
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch; /* Smooth swipe on iOS */
+            scrollbar-width: none; /* Hide scrollbar Firefox */
+        }
+        #thumbRail::-webkit-scrollbar { display: none; } /* Hide scrollbar Chrome/Safari */
+
+        .thumb-box { cursor: pointer; flex: 0 0 auto; text-align: center; transition: 0.3s; }
+        .thumb-img { width: 280px; height: 160px; object-fit: cover; border-radius: 12px; border: 4px solid transparent; }
+        .thumb-box.active .thumb-img { border-color: var(--primary); transform: scale(1.05); }
+        .thumb-txt { font-size: 14px; color: white; margin-top: 10px; font-weight: 800; text-transform: uppercase; }
+
+        /* Panorama */
+        .panorama-container { position: relative; width: 100%; height: 100%; overflow: hidden; cursor: grab; z-index: 1; touch-action: none; }
+        .panorama-img { position: absolute; pointer-events: none; will-change: transform; }
+        .hotspot {
+            pointer-events: auto; position: absolute; transform: translate(-50%, -50%); cursor: pointer;
+            background: var(--primary); color: white; padding: 12px 24px; border-radius: 30px;
+            font-weight: 700; border: 2px solid white; animation: pulse 2s infinite; font-size: 13px;
+        }
+        @keyframes pulse { 0% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } 100% { transform: translate(-50%, -50%) scale(1); } }
+
+        /* =========================
+           MOBILE RESPONSIVE FIX
+           ========================= */
+        @media (max-width: 768px) {
+            .logo-box { padding: 6px 10px; font-size: 13px; }
+            .dropdown-container { top: 58px; }
+            .drop-btn { padding: 6px 14px; font-size: 11px; }
+            .controls-left-wrapper { top: 110px; left: 6px; }
+            .control-btn { width: 38px; height: 38px; font-size: 16px; }
+            .dpad { width: 100px; height: 100px; }
+            
+            .carousel-bottom-wrapper { padding-bottom: 10px; width: 95%; }
+            .carousel-container { padding: 10px; border-radius: 15px; }
+            .thumb-img { width: 160px; height: 90px; }
+            .thumb-txt { font-size: 10px; }
+            .toggle-tab { width: 60px; height: 32px; top: -32px; font-size: 20px; }
+            .hotspot { padding: 8px 14px; font-size: 11px; }
+        }
+
+        .loader { position: absolute; inset: 0; background: var(--background); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 2000; }
+        .hidden-el { display: none !important; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <div class="tour-container" id="mainTour">
+        <div class="logo">
+            <div class="logo-box">VConnect<small>Virtual Studio</small></div>
+        </div>
+
+        <div class="dropdown-container">
+            <button class="drop-btn" onclick="toggleDrop()">EXPLORE LOCATIONS ▼</button>
+            <div class="dropdown-content" id="navMenu">
+                <button onclick="changeScene('main')">Street View</button>
+                <button onclick="changeScene('reception')">Reception Area</button>
+                <button onclick="changeScene('shooting')">Shooting Studio</button>
+                <button onclick="changeScene('training')">Training Room</button>
+            </div>
+        </div>
+
+        <button id="showLeft" class="control-btn" onclick="toggleSidebar(false)">👁</button>
+
+        <div class="controls-left-wrapper" id="leftWrapper">
+            <div class="control-box">
+                <button class="control-btn" onclick="toggleSidebar(true)">HIDE</button>
+                <button class="control-btn" onclick="changeScene('main')">🏠</button>
+                <button class="control-btn" onclick="adjustZoom(0.2)">➕</button>
+                <button class="control-btn" onclick="adjustZoom(-0.2)">➖</button>
+                <button class="control-btn" id="rotateToggle" onclick="toggleRotation()">⏸</button>
+                
+                <div class="dpad">
+                    <button class="dpad-btn" style="grid-column:2" onclick="manualMove(0, 120)">▲</button>
+                    <button class="dpad-btn" style="grid-column:1; grid-row:2" onclick="manualMove(120, 0)">◀</button>
+                    <button class="dpad-btn" style="grid-column:2; grid-row:2; background:#fbbf24; color:#000;" onclick="resetCam()">⟳</button>
+                    <button class="dpad-btn" style="grid-column:3; grid-row:2" onclick="manualMove(-120, 0)">▶</button>
+                    <button class="dpad-btn" style="grid-column:2; grid-row:3" onclick="manualMove(0, -120)">▼</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="carousel-bottom-wrapper" id="bottomWrapper">
+            <button class="toggle-tab" id="bottomToggle" onclick="toggleBottomPanel()">∨</button>
+            <div class="carousel-container">
+                <div id="thumbRail"></div>
+            </div>
+        </div>
+
+        <div class="panorama-container" id="panoWrap">
+            <img src="" class="panorama-img" id="panoImg" draggable="false">
+            <div id="hotspotsRoot"></div>
+        </div>
+
+        <div class="loader" id="pageLoader">
+            <div style="font-size: 24px; font-weight: 800; color: white;">VConnect 360</div>
+        </div>
+    </div>
+
+    <script>
+        const sceneData = {
+            main: { id: 'main', name: 'Street View', img: 'images/office.jpeg', spots: [{ lbl: 'Enter Reception', x: 50, y: 55, to: 'reception' }], view: { x: 0, y: 0, z: 1.2 } },
+            reception: { id: 'reception', name: 'Reception Area', img: 'images/reception.jpeg', spots: [{ lbl: 'Studio', x: 75, y: 50, to: 'shooting' }], view: { x: 0, y: 0, z: 1.3 } },
+            shooting: { id: 'shooting', name: 'Shooting Studio', img: 'images/shooting.jpeg', spots: [{ lbl: 'Reception', x: 50, y: 80, to: 'reception' }], view: { x: 0, y: 0, z: 1.5 } },
+            training: { id: 'training', name: 'Training Room', img: 'images/training.jpeg', spots: [{ lbl: 'Reception', x: 50, y: 80, to: 'reception' }], view: { x: 0, y: 0, z: 1.5 } }
+        };
+
+        let activeScene = 'main';
+        let camState = { x: 0, y: 0, z: 1.2 };
+        let autoDrive = true;
+        let dragging = false;
+        let startPos = { x: 0, y: 0 };
+
+        function init() {
+            renderThumbs();
+            changeScene('main');
+            runLoop();
+            
+            const wrap = document.getElementById('panoWrap');
+            
+            // Mouse Wheel Zoom
+            wrap.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camState.z = Math.max(0.8, Math.min(3.5, camState.z + (e.deltaY < 0 ? 0.15 : -0.15)));
+                refresh();
+            }, { passive: false });
+
+            const onStart = (px, py) => { dragging = true; startPos = { x: px - camState.x, y: py - camState.y }; };
+            const onMove = (px, py) => { if (!dragging) return; camState.x = px - startPos.x; camState.y = py - startPos.y; refresh(); };
+
+            wrap.onmousedown = (e) => onStart(e.clientX, e.clientY);
+            window.onmousemove = (e) => onMove(e.clientX, e.clientY);
+            window.onmouseup = () => dragging = false;
+            wrap.ontouchstart = (e) => onStart(e.touches[0].clientX, e.touches[0].clientY);
+            wrap.ontouchmove = (e) => onMove(e.touches[0].clientX, e.touches[0].clientY);
+            wrap.ontouchend = () => dragging = false;
+
+            // Pinch Zoom
+            let lastDist = null;
+            wrap.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2) {
+                    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    if (lastDist) { camState.z = Math.max(0.8, Math.min(3.5, camState.z + (d - lastDist) * 0.005)); refresh(); }
+                    lastDist = d;
+                }
+            }, { passive: false });
+            wrap.addEventListener('touchend', () => { lastDist = null; });
+        }
+
+        function toggleBottomPanel() {
+            const wrapper = document.getElementById('bottomWrapper');
+            const isHidden = wrapper.classList.toggle('hidden');
+            document.getElementById('bottomToggle').textContent = isHidden ? '∧' : '∨';
+        }
+
+        function toggleSidebar(hide) {
+            document.getElementById('leftWrapper').classList.toggle('hidden', hide);
+            document.getElementById('showLeft').style.display = hide ? 'flex' : 'none';
+        }
+
+        function toggleDrop() { document.getElementById('navMenu').classList.toggle('show'); }
+
+        function changeScene(id) {
+            document.getElementById('pageLoader').classList.remove('hidden-el');
+            activeScene = id;
+            const img = document.getElementById('panoImg');
+            img.src = sceneData[id].img;
+            camState = { ...sceneData[id].view };
+            img.onload = () => {
+                document.getElementById('pageLoader').classList.add('hidden-el');
+                drawSpots(); refresh(); syncThumbs();
+            };
+        }
+
+        function renderThumbs() {
+            const rail = document.getElementById('thumbRail');
+            Object.values(sceneData).forEach(s => {
+                const b = document.createElement('div');
+                b.className = 'thumb-box';
+                b.dataset.id = s.id;
+                b.onclick = () => changeScene(s.id);
+                b.innerHTML = `<img src="${s.img}" class="thumb-img" draggable="false"><div class="thumb-txt">${s.name}</div>`;
+                rail.appendChild(b);
+            });
+        }
+
+        function syncThumbs() {
+            document.querySelectorAll('.thumb-box').forEach(t => t.classList.toggle('active', t.dataset.id === activeScene));
+        }
+
+        function drawSpots() {
+            const root = document.getElementById('hotspotsRoot');
+            root.innerHTML = '';
+            sceneData[activeScene].spots.forEach(s => {
+                const h = document.createElement('div');
+                h.className = 'hotspot'; h.innerHTML = s.lbl;
+                h.onclick = (e) => { e.stopPropagation(); changeScene(s.to); };
+                h.dataset.hx = s.x; h.dataset.hy = s.y;
+                root.appendChild(h);
+            });
+        }
+
+        function refresh() {
+            const img = document.getElementById('panoImg');
+            const box = document.getElementById('panoWrap').getBoundingClientRect();
+            img.style.height = (box.height * camState.z) + 'px';
+            img.style.transform = `translate(${camState.x}px, ${camState.y}px)`;
+            document.querySelectorAll('.hotspot').forEach(h => {
+                h.style.left = (box.width * (h.dataset.hx / 100) * camState.z) + camState.x + 'px';
+                h.style.top = (box.height * (h.dataset.hy / 100) * camState.z) + camState.y + 'px';
+            });
+        }
+
+        function runLoop() {
+            if (autoDrive && !dragging) { camState.x -= 1.0; refresh(); }
+            requestAnimationFrame(runLoop);
+        }
+
+        function manualMove(x, y) { camState.x += x; camState.y += y; refresh(); }
+        function adjustZoom(v) { camState.z = Math.max(0.8, Math.min(3.5, camState.z + v)); refresh(); }
+        function resetCam() { camState = { ...sceneData[activeScene].view }; refresh(); }
+        function toggleRotation() { autoDrive = !autoDrive; document.getElementById('rotateToggle').textContent = autoDrive ? '⏸' : '▶'; }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
